@@ -43,8 +43,10 @@ services:
     environment:
       - REDIS_URL=redis://redis:6379
       - DATABASE_URL=postgresql://cicd_user:cicd_pass@postgres:5432/cicd_db
+      - CICD_WORKDIR=/cicd-workdir
     volumes:
       - /var/run/docker.sock:/var/run/docker.sock
+      - cicd_workdir:/cicd-workdir
     restart: unless-stopped
 
   frontend:
@@ -60,3 +62,4 @@ services:
 
 volumes:
   postgres_data:
+  cicd_workdir:

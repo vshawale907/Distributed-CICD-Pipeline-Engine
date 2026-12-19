@@ -127,45 +127,161 @@ graph TB
 
 ---
 
-## 💻 Local Installation (For Developers)
+## 🏃 How to Run This Project
 
-Want to run the CI/CD Engine on your own machine?
+> **There are 3 ways to run this project.** Choose the one that fits your use case.
+>
+> | # | Method | Best For | What You Need |
+> |---|--------|----------|---------------|
+> | 1 | **Local Development (Recommended)** | Day-to-day development with hot-reload | Node.js 18+, Docker |
+> | 2 | **Full Docker Compose (Production)** | Testing the production build locally | Docker + Docker Compose only |
+> | 3 | **Cloud Deployment (Railway / VPS / GCP)** | Hosting for real-world usage | See [Deployment Guide](docs/deploy.md) |
 
-### Prerequisites
-- Docker + Docker Compose
+---
+
+### 🟢 Method 1 — Local Development *(Recommended)*
+
+This is the **proper way to run the project for development**. It uses `nodemon` for hot-reload on the backend and Vite's dev server for the frontend. Infrastructure (Postgres + Redis) runs in Docker containers.
+
+**Prerequisites:**
 - Node.js 18+
+- Docker + Docker Compose
+- Git
 
-### Setup Steps
+**Step-by-step:**
+
 ```bash
 # 1. Clone the repository
 git clone https://github.com/vshawale907/cicd-engine.git
 cd cicd-engine
 
-# 2. Setup Environment Variables
+# 2. Install dependencies (root, backend, and frontend)
+npm install
+cd backend && npm install && cd ..
+cd frontend && npm install && cd ..
+
+# 3. Setup environment variables
 cp backend/.env.example backend/.env.development
 cp backend/.env.example backend/.env
 
-# 3. Start Infrastructure (Postgres + Redis)
+# 4. Start infrastructure (PostgreSQL + Redis in Docker)
 docker compose up -d
 
-# 4. Migrate Database & Create Admin
+# 5. Run database migrations & seed the admin user
 npm run migrate
-ADMIN_EMAIL=admin@example.com ADMIN_PASSWORD=admin npm run seed:admin
+```
 
-# 5. Start Backend Server (API + WebSockets)
-# Either: npm run dev:backend (from root) or: cd backend && npm run dev
+On **Linux/macOS**:
+```bash
+ADMIN_EMAIL=admin@example.com ADMIN_PASSWORD=admin npm run seed:admin
+```
+
+On **Windows (PowerShell)**:
+```powershell
+$env:ADMIN_EMAIL="admin@example.com"; $env:ADMIN_PASSWORD="admin"; npm run seed:admin
+```
+
+Now start the 3 processes — **each in its own terminal**:
+
+```bash
+# Terminal 1 — API Server (Express + WebSockets) on port 3000
 npm run dev:backend
 
-# 6. Start Worker Engine (Job processing + Docker execution)
-# Run in a second terminal:
+# Terminal 2 — Pipeline Worker (Bull queue + Docker execution)
 npm run dev:worker
 
-# 7. Start Frontend Dashboard
-# Run in a third terminal:
+# Terminal 3 — Frontend Dashboard (Vite + React) on port 5173
 npm run dev:frontend
 ```
 
-Navigate to `http://localhost:5173` to log in and start using your local CI/CD Engine!
+✅ **Open** `http://localhost:5173` **and log in** with the admin credentials you just seeded.
+
+> **Note:** The Vite dev server auto-proxies `/api`, `/ws`, and `/webhook` requests to `localhost:3000`, so you don't need to configure CORS or frontend env vars for local dev.
+
+---
+
+### 🐳 Method 2 — Full Docker Compose (Production Build)
+
+This builds **all 5 services** (Postgres, Redis, API server, Worker, Frontend+Nginx) as Docker containers. No Node.js installation required on the host.
+
+**Prerequisites:**
+- Docker + Docker Compose
+
+**Step-by-step:**
+
+```bash
+# 1. Clone the repository
+git clone https://github.com/vshawale907/cicd-engine.git
+cd cicd-engine
+
+# 2. Setup environment variables
+cp backend/.env.example backend/.env.development
+
+# 3. Build and start all services
+docker compose -f docker-compose.prod.yml up --build -d
+
+# 4. Run database migration inside the server container
+docker exec cicd_server_prod npm run migrate
+
+# 5. Seed the admin user
+docker exec -e ADMIN_EMAIL=admin@example.com -e ADMIN_PASSWORD=admin \
+  cicd_server_prod npm run seed:admin
+```
+
+✅ **Open** `http://localhost` **(port 80)** — Nginx serves the frontend and reverse-proxies API/WebSocket/webhook traffic to the backend.
+
+**To stop all services:**
+```bash
+docker compose -f docker-compose.prod.yml down
+```
+
+**To stop and remove volumes (full reset):**
+```bash
+docker compose -f docker-compose.prod.yml down -v
+```
+
+---
+
+### ☁️ Method 3 — Cloud Deployment
+
+For deploying to a real server (Railway, VPS, or GCP), see the detailed deployment guides:
+
+- **[Railway Deployment](docs/deploy.md)** — Managed PaaS with free tier
+- **[VPS Deployment](docs/deploy-vps.md)** — Self-hosted on any Linux server
+- **[GCP Deployment](docs/deploy-gcp.md)** — Google Cloud Platform
+
+---
+
+### 🧪 Running Tests
+
+```bash
+# Run backend test suite (Jest)
+npm run test:backend
+
+# Or from the backend directory
+cd backend
+npm test              # single run
+npm run test:watch    # watch mode
+npm run test:coverage # with coverage report
+```
+
+---
+
+### 📋 Quick Reference — All Available Scripts
+
+These commands are run from the **project root**:
+
+| Command | Description |
+|---------|-------------|
+| `npm run dev:backend` | Start API server with hot-reload (nodemon) |
+| `npm run dev:worker` | Start pipeline worker with hot-reload (nodemon) |
+| `npm run dev:frontend` | Start Vite dev server for the React dashboard |
+| `npm run migrate` | Run database schema migrations |
+| `npm run migrate:github` | Run GitHub OAuth database migrations |
+| `npm run seed:admin` | Create an admin user (requires `ADMIN_EMAIL` & `ADMIN_PASSWORD` env vars) |
+| `npm run test:backend` | Run backend Jest test suite |
+| `docker compose up -d` | Start only infrastructure (Postgres + Redis) |
+| `docker compose -f docker-compose.prod.yml up --build -d` | Start full production stack |
 
 ---
 

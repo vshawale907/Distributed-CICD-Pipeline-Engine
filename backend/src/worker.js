@@ -21,7 +21,8 @@ const { notifySlack } = require('./notifications');
 pipelineQueue.process(2, async (job) => {
   const { runId, pipelineId, repoUrl, branch, commitSha } = job.data;
   const triggeredBy = job.data.triggeredBy || 'unknown';
-  const tmpDir = path.join(os.tmpdir(), `cicd-run-${runId}`);
+  const workDir = process.env.CICD_WORKDIR || os.tmpdir();
+  const tmpDir = path.join(workDir, `cicd-run-${runId}`);
   const startTime = Date.now();
 
   console.log(`\n🚀 Processing run ${runId} for ${repoUrl}`);
