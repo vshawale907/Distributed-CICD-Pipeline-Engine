@@ -4,6 +4,11 @@
   "private": true,
   "description": "A self-hosted, distributed CI/CD pipeline engine",
   "scripts": {
+    "postinstall": "npm --prefix backend install",
+    "start": "npm --prefix backend run start",
+    "start:prod": "npm --prefix backend run start:prod",
+    "worker": "npm --prefix backend run worker",
+    "worker:prod": "npm --prefix backend run worker:prod",
     "dev:backend": "npm --prefix backend run dev",
     "dev:worker": "npm --prefix backend run dev:worker",
     "dev:frontend": "npm --prefix frontend run dev",

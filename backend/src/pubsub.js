@@ -19,6 +19,8 @@ const subscriber = new Redis(redisUrl, redisOptions);
 
 publisher.on('connect', () => console.log('✅ Redis publisher connected'));
 subscriber.on('connect', () => console.log('✅ Redis subscriber connected'));
+publisher.on('error', (err) => console.error('❌ Redis publisher error:', err.message));
+subscriber.on('error', (err) => console.error('❌ Redis subscriber error:', err.message));
 
 function publishLog(runId, line) {
   const channel = `run:${runId}:logs`;
