@@ -78,6 +78,24 @@ export function AuthProvider({ children }) {
     return data
   }, [])
 
+  const loginDemo = useCallback(async () => {
+    const res = await apiFetch('/api/auth/demo', {
+      method: 'POST',
+    })
+
+    if (!res.ok) {
+      const err = await res.json().catch(() => ({}))
+      throw new Error(err.error || 'Demo login failed')
+    }
+
+    const data = await res.json()
+    localStorage.setItem('cicd_token', data.token)
+    setTokenState(data.token)
+    setToken(data.token)
+    setUser(data.user)
+    return data
+  }, [])
+
   const logout = useCallback(() => {
     localStorage.removeItem('cicd_token')
     setTokenState(null)
@@ -90,7 +108,7 @@ export function AuthProvider({ children }) {
   }
 
   return (
-    <AuthContext.Provider value={{ user, token, login, logout, register }}>
+    <AuthContext.Provider value={{ user, token, login, loginDemo, logout, register }}>
       {children}
     </AuthContext.Provider>
   )

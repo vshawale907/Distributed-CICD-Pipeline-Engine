@@ -15,6 +15,7 @@
     "migrate": "npm --prefix backend run migrate",
     "migrate:github": "npm --prefix backend run migrate:github",
     "seed:admin": "npm --prefix backend run seed:admin",
+    "seed:demo": "npm --prefix backend run seed:demo",
     "test": "npm --prefix backend test",
     "test:backend": "npm --prefix backend test"
   }

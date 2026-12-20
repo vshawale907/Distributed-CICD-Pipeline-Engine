@@ -49,4 +49,13 @@ describe('GitHub Router', () => {
     expect(res.statusCode).toBe(302);
     expect(res.headers.location).toContain('error=access_denied');
   });
+
+  test('GET /api/github/auth-url rejects read-only demo account', async () => {
+    const demoToken = generateToken({ id: 99, email: 'demo@cicd-engine.dev', role: 'viewer' });
+    const res = await request(app)
+      .get('/api/github/auth-url')
+      .set('Authorization', `Bearer ${demoToken}`);
+
+    expect(res.statusCode).toBe(403);
+  });
 });

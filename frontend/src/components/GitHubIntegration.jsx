@@ -1,6 +1,8 @@
 import { useState, useEffect } from 'react'
 import { Link } from 'react-router-dom'
 import { apiFetch } from '../utils/api'
+import { useAuth } from '../context/AuthContext'
+import { DEMO_EMAIL } from '../config/demo'
 
 const STATUS = {
   success: 'bg-emerald-500/20 text-emerald-400 border-emerald-500/30',
@@ -10,6 +12,8 @@ const STATUS = {
 }
 
 export default function GitHubIntegration() {
+  const { user, logout } = useAuth()
+  const isDemoUser = user?.email === DEMO_EMAIL
   const [status, setStatus] = useState(null)
   const [loading, setLoading] = useState(true)
   const [connecting, setConnecting] = useState(false)
@@ -24,8 +28,12 @@ export default function GitHubIntegration() {
   const [disconnectingRepoId, setDisconnectingRepoId] = useState(null)
 
   useEffect(() => {
+    if (isDemoUser) {
+      setLoading(false)
+      return
+    }
     loadStatusAndConnected()
-  }, [])
+  }, [isDemoUser])
 
   async function loadStatusAndConnected() {
     setLoading(true)
@@ -175,6 +183,35 @@ export default function GitHubIntegration() {
     r.full_name.toLowerCase().includes(searchQuery.toLowerCase())
   )
 
+  if (isDemoUser) {
+    return (
+      <div className="space-y-6">
+        <div>
+          <h1 className="text-2xl font-bold">GitHub Integration</h1>
+          <p className="text-sm text-slate-400 mt-1">
+            OAuth 2.0 account linking and automatic push webhook provisioning.
+          </p>
+        </div>
+
+        <div className="bg-amber-500/10 border border-amber-500/30 rounded-xl p-6 space-y-3">
+          <div className="flex items-center gap-2 text-amber-200 font-semibold">
+            <span>Read-Only Demo Account</span>
+          </div>
+          <p className="text-sm text-amber-100/80 leading-relaxed">
+            Connecting a personal GitHub account is disabled on the shared demo user for security. Sign out and create your own account to test the full GitHub OAuth 2.0 and automated webhook creation flow.
+          </p>
+          <button
+            type="button"
+            onClick={logout}
+            className="text-xs bg-slate-800 hover:bg-slate-700 border border-slate-600 text-slate-100 px-4 py-2 rounded-lg transition"
+          >
+            Sign out &amp; create your own account
+          </button>
+        </div>
+      </div>
+    )
+  }
+
   if (loading) return <p className="text-slate-400 text-center py-20">Loading GitHub integration...</p>
 
   return (
@@ -183,7 +220,7 @@ export default function GitHubIntegration() {
         <div>
           <h1 className="text-2xl font-bold">GitHub Integration</h1>
           <p className="text-sm text-slate-400 mt-1">
-            Connect your GitHub account to automatically trigger CI/CD pipelines on push events.
+            Connect your GitHub account to automatically queue CI/CD pipelines on push events. Executing builds requires a self-hosted Docker worker.
           </p>
         </div>
       </div>

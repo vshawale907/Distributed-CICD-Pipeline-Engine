@@ -5,6 +5,12 @@ const db = require('../db');
 const { hashPassword } = require('../auth');
 
 jest.mock('../db');
+jest.mock('../../db/seed-demo', () => ({
+  DEMO_EMAIL: 'demo@cicd-engine.dev',
+  seedDemoData: jest.fn(),
+}));
+
+const { seedDemoData } = require('../../db/seed-demo');
 
 const app = express();
 app.use(express.json());
@@ -107,5 +113,40 @@ describe('POST /api/auth/login', () => {
     });
 
     expect(res.statusCode).toBe(401);
+  });
+});
+
+describe('POST /api/auth/demo', () => {
+  beforeEach(() => {
+    jest.clearAllMocks();
+    delete process.env.DEMO_MODE;
+  });
+
+  test('returns 200 with viewer token and demo user', async () => {
+    seedDemoData.mockResolvedValueOnce({
+      id: 99,
+      email: 'demo@cicd-engine.dev',
+      role: 'viewer',
+    });
+
+    const res = await request(app).post('/api/auth/demo');
+
+    expect(res.statusCode).toBe(200);
+    expect(seedDemoData).toHaveBeenCalledTimes(1);
+    expect(res.body).toHaveProperty('token');
+    expect(res.body.user).toMatchObject({
+      id: 99,
+      email: 'demo@cicd-engine.dev',
+      role: 'viewer',
+    });
+  });
+
+  test('returns 403 when DEMO_MODE is false', async () => {
+    process.env.DEMO_MODE = 'false';
+
+    const res = await request(app).post('/api/auth/demo');
+
+    expect(res.statusCode).toBe(403);
+    expect(seedDemoData).not.toHaveBeenCalled();
   });
 });

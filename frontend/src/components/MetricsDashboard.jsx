@@ -47,7 +47,12 @@ export default function MetricsDashboard() {
 
   return (
     <div className="space-y-8">
-      <h1 className="text-2xl font-bold">Metrics Dashboard</h1>
+      <div>
+        <h1 className="text-2xl font-bold">Metrics Dashboard</h1>
+        <p className="text-xs text-slate-400 mt-1">
+          Computed in PostgreSQL over the last 30 days. Includes labeled <span className="font-mono">sample</span> runs when the demo workspace is loaded.
+        </p>
+      </div>
 
       <div className="grid grid-cols-1 md:grid-cols-4 gap-4">
         <div className="bg-slate-800 rounded-xl p-5 border border-slate-700">

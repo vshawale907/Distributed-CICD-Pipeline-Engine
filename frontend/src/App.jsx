@@ -9,6 +9,8 @@ import SignUpPage from './components/SignUpPage'
 import MetricsDashboard from './components/MetricsDashboard'
 import GitHubIntegration from './components/GitHubIntegration'
 import GitHubCallback from './components/GitHubCallback'
+import WorkerStatusBanner, { WorkerStatusPill } from './components/WorkerStatusBanner'
+import { DEMO_EMAIL } from './config/demo'
 
 export default function App() {
   const { user, logout } = useAuth()
@@ -52,11 +54,16 @@ export default function App() {
     </button>
   )
 
+  const isDemoUser = user.email === DEMO_EMAIL
+
   return (
     <div className="min-h-screen bg-slate-900 text-slate-100">
       <nav className="bg-slate-800 border-b border-slate-700 px-6 py-4">
-        <div className="max-w-6xl mx-auto flex items-center gap-8">
-          <span className="text-xl font-bold text-emerald-400">⚡ CI/CD Engine</span>
+        <div className="max-w-6xl mx-auto flex flex-wrap items-center gap-x-6 gap-y-2">
+          <div className="flex items-center gap-3">
+            <span className="text-xl font-bold text-emerald-400">⚡ CI/CD Engine</span>
+            <WorkerStatusPill />
+          </div>
           {navLink('/', 'Pipelines', 'pipelines')}
           {navLink('/runs', 'Runs', 'pipelines')}
           {tabButton('github', 'Connect GitHub')}
@@ -72,6 +79,11 @@ export default function App() {
               }`}>
                 {user.role}
               </span>
+              {isDemoUser && (
+                <span className="ml-1.5 px-1.5 py-0.5 rounded text-xs font-medium bg-amber-500/20 text-amber-300 border border-amber-500/30">
+                  demo
+                </span>
+              )}
             </span>
             <button
               id="logout-btn"
@@ -83,6 +95,7 @@ export default function App() {
           </div>
         </div>
       </nav>
+      <WorkerStatusBanner isDemoUser={isDemoUser} />
       <div className="max-w-6xl mx-auto px-6 py-8">
         {page === 'metrics' ? (
           <MetricsDashboard />

@@ -3,6 +3,9 @@ const router = express.Router();
 const db = require('../db');
 const { hashPassword, comparePassword, generateToken } = require('../auth');
 const { requireAuth } = require('../middleware/auth');
+const { seedDemoData } = require('../../db/seed-demo');
+
+let demoSeedPromise = null;
 
 router.post('/register', async (req, res) => {
   const { email, password, role = 'admin' } = req.body;
@@ -66,6 +69,26 @@ router.post('/login', async (req, res) => {
   } catch (err) {
     console.error('Login error:', err);
     return res.status(500).json({ error: err.message });
+  }
+});
+
+router.post('/demo', async (req, res) => {
+  if (process.env.DEMO_MODE === 'false') {
+    return res.status(403).json({ error: 'Demo mode is disabled on this server' });
+  }
+
+  try {
+    if (!demoSeedPromise) {
+      demoSeedPromise = seedDemoData(db).finally(() => {
+        demoSeedPromise = null;
+      });
+    }
+    const user = await demoSeedPromise;
+    const token = generateToken(user);
+    return res.json({ token, user });
+  } catch (err) {
+    console.error('Demo login error:', err);
+    return res.status(500).json({ error: 'Failed to initialize demo account' });
   }
 });
 

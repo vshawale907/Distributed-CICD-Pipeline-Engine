@@ -4,6 +4,14 @@ const jwt = require('jsonwebtoken');
 const router = express.Router();
 const db = require('../db');
 const { requireAuth } = require('../middleware/auth');
+const { DEMO_EMAIL } = require('../../db/seed-demo');
+
+function blockDemoAccount(req, res, next) {
+  if (req.user?.email === DEMO_EMAIL) {
+    return res.status(403).json({ error: 'GitHub linking is disabled in the read-only demo account. Create your own account to connect repositories.' });
+  }
+  next();
+}
 
 async function githubApi(path, accessToken, options = {}) {
   const url = `https://api.github.com${path}`;
@@ -37,7 +45,7 @@ function verifyStateToken(state) {
   return payload;
 }
 
-router.get('/auth-url', requireAuth, (req, res) => {
+router.get('/auth-url', requireAuth, blockDemoAccount, (req, res) => {
   const clientId = process.env.GITHUB_CLIENT_ID;
   if (!clientId) {
     return res.status(500).json({ error: 'GITHUB_CLIENT_ID is not configured on the server.' });
@@ -162,7 +170,7 @@ router.get('/status', requireAuth, async (req, res) => {
   }
 });
 
-router.delete('/disconnect', requireAuth, async (req, res) => {
+router.delete('/disconnect', requireAuth, blockDemoAccount, async (req, res) => {
   try {
     const rows = await db.query(
       `SELECT gi.access_token, gr.webhook_id, gr.owner, gr.name
@@ -281,7 +289,7 @@ router.get('/connected-repos', requireAuth, async (req, res) => {
   }
 });
 
-router.post('/repos/:repoId/connect', requireAuth, async (req, res) => {
+router.post('/repos/:repoId/connect', requireAuth, blockDemoAccount, async (req, res) => {
   const { repoId } = req.params;
   const {
     owner, name, full_name, clone_url,
@@ -398,7 +406,7 @@ router.post('/repos/:repoId/connect', requireAuth, async (req, res) => {
   }
 });
 
-router.delete('/repos/:repoId/disconnect', requireAuth, async (req, res) => {
+router.delete('/repos/:repoId/disconnect', requireAuth, blockDemoAccount, async (req, res) => {
   const { repoId } = req.params;
 
   try {

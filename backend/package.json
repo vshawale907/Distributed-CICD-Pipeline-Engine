@@ -14,7 +14,8 @@
     "migrate:github": "node db/migrate-github.js",
     "start:prod": "NODE_ENV=production node src/server.js",
     "worker:prod": "NODE_ENV=production node src/worker.js",
-    "seed:admin": "node db/seed-admin.js"
+    "seed:admin": "node db/seed-admin.js",
+    "seed:demo": "node db/seed-demo.js"
   },
   "jest": {
     "testEnvironment": "node",

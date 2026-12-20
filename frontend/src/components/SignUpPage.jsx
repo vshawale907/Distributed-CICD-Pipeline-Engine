@@ -204,7 +204,11 @@ export default function SignUpPage({ onGoToLogin }) {
           )}
         </div>
 
-        <p className="text-center text-sm text-slate-500 mt-6">
+        <div className="mt-4 bg-amber-500/10 border border-amber-500/25 rounded-xl px-4 py-2.5 text-[11px] text-amber-200/85 text-center leading-relaxed">
+          <span className="font-semibold text-amber-200">Note:</span> This live URL runs the API &amp; dashboard control plane. Executing new Docker builds requires a self-hosted worker.
+        </div>
+
+        <p className="text-center text-sm text-slate-500 mt-5">
           Already have an account?{' '}
           <button
             onClick={onGoToLogin}
