@@ -201,6 +201,111 @@ async function ensureDemoUser(db) {
   return created.rows[0];
 }
 
+function buildRunDetails(pipeline, run) {
+  if (run.status === 'pending') {
+    return { steps: [], logs: [] };
+  }
+
+  if (Array.isArray(run.steps) && run.steps.length > 0 && Array.isArray(run.logs) && run.logs.length > 0) {
+    return { steps: run.steps, logs: run.logs };
+  }
+
+  const isPython = pipeline.repo_name.includes('python');
+  const image = isPython ? 'python:3.11-alpine' : 'node:20-alpine';
+  const configFile = isPython || pipeline.repo_name.includes('node-api') ? '.pipeline.yml' : '.pipeline.json';
+  const isSuccess = run.status === 'success';
+
+  const steps = isPython
+    ? [
+        { name: 'Syntax & Lint', command: 'python3 -m py_compile app.py', status: 'success', exit_code: 0 },
+        {
+          name: 'Run Pytest',
+          command: 'pytest -q',
+          status: isSuccess ? 'success' : 'failed',
+          exit_code: isSuccess ? 0 : 1,
+        },
+      ]
+    : [
+        { name: 'Install Dependencies', command: 'npm ci', status: 'success', exit_code: 0 },
+        {
+          name: 'Run Tests',
+          command: 'npm test',
+          status: isSuccess ? 'success' : 'failed',
+          exit_code: isSuccess ? 0 : 1,
+        },
+        ...(isSuccess
+          ? [{ name: 'Build Check', command: 'npm run build', status: 'success', exit_code: 0 }]
+          : []),
+      ];
+
+  const logs = [
+    `🚀 Pipeline started for commit ${run.commit_sha}`,
+    `📦 Cloning ${pipeline.repo_url} (branch: ${pipeline.branch})...`,
+    '✅ Repository cloned',
+    `📋 Using config from ${configFile}`,
+    `📋 Found ${isPython ? 2 : 3} step(s) to run`,
+    `▶️ Step: ${steps[0].name}  [${image}]`,
+    `   Command: ${steps[0].command}`,
+    `  [stdout] ${isPython ? 'Syntax check complete (0 errors)' : 'added 142 packages in 8s'}`,
+    `✅ "${steps[0].name}" passed`,
+    `▶️ Step: ${steps[1].name}  [${image}]`,
+    `   Command: ${steps[1].command}`,
+  ];
+
+  if (isSuccess) {
+    logs.push(
+      `  [stdout] ${isPython ? '12 passed in 1.92s' : 'All test suites passed!'}`,
+      `✅ "${steps[1].name}" passed`
+    );
+    if (!isPython) {
+      logs.push(
+        `▶️ Step: ${steps[2].name}  [${image}]`,
+        `   Command: ${steps[2].command}`,
+        '  [stdout] Build complete!',
+        `✅ "${steps[2].name}" passed`
+      );
+    }
+    logs.push('🎉 Pipeline PASSED');
+  } else {
+    logs.push(
+      `  [stderr] ${isPython ? 'AssertionError: expected status 200, got 500' : 'FAIL: test assertion failed in CI check'}`,
+      `❌ "${steps[1].name}" failed (exit code: 1)`,
+      '💥 Pipeline FAILED'
+    );
+  }
+
+  return { steps, logs };
+}
+
+async function insertRunDetails(db, runId, steps, logs, triggeredAt, completedAt, insertSteps = true) {
+  let firstStepId = null;
+
+  if (insertSteps) {
+    for (const step of steps) {
+      const insertedStep = await db.query(
+        `INSERT INTO steps (run_id, name, command, status, exit_code, started_at, completed_at)
+         VALUES ($1, $2, $3, $4, $5, $6, $7) RETURNING id`,
+        [runId, step.name, step.command, step.status, step.exit_code, triggeredAt, completedAt]
+      );
+      if (!firstStepId) firstStepId = insertedStep.rows[0].id;
+    }
+  } else {
+    const existingStep = await db.query(
+      `SELECT id FROM steps WHERE run_id = $1 ORDER BY id LIMIT 1`,
+      [runId]
+    );
+    firstStepId = existingStep.rows[0]?.id || null;
+  }
+
+  for (const line of logs) {
+    await db.query(
+      `INSERT INTO logs (run_id, step_id, line, logged_at)
+       VALUES ($1, $2, $3, $4)`,
+      [runId, firstStepId, line, triggeredAt]
+    );
+  }
+}
+
 async function seedDemoData(db) {
   const demoUser = await ensureDemoUser(db);
   const now = Date.now();
@@ -224,10 +329,34 @@ async function seedDemoData(db) {
     }
 
     const existingDemoRuns = await db.query(
-      `SELECT COUNT(*)::int AS count FROM runs WHERE pipeline_id = $1 AND triggered_by = 'demo-seed'`,
+      `SELECT r.id, r.commit_sha, r.status, r.triggered_at, r.completed_at,
+              (SELECT COUNT(*)::int FROM logs l WHERE l.run_id = r.id) AS log_count,
+              (SELECT COUNT(*)::int FROM steps s WHERE s.run_id = r.id) AS step_count
+       FROM runs r
+       WHERE r.pipeline_id = $1 AND r.triggered_by = 'demo-seed'`,
       [pipelineId]
     );
-    if (existingDemoRuns.rows[0]?.count > 0) continue;
+
+    if (existingDemoRuns.rows.length > 0) {
+      for (const existingRun of existingDemoRuns.rows) {
+        if (existingRun.status === 'pending' || existingRun.log_count > 0) continue;
+        const seedDef = pipeline.runs.find((r) => r.commit_sha === existingRun.commit_sha) || {
+          commit_sha: existingRun.commit_sha,
+          status: existingRun.status,
+        };
+        const { steps, logs } = buildRunDetails(pipeline, seedDef);
+        await insertRunDetails(
+          db,
+          existingRun.id,
+          steps,
+          logs,
+          existingRun.triggered_at,
+          existingRun.completed_at || existingRun.triggered_at,
+          existingRun.step_count === 0
+        );
+      }
+      continue;
+    }
 
     for (const run of pipeline.runs) {
       const triggeredAt = new Date(now - run.hoursAgo * 60 * 60 * 1000);
@@ -241,27 +370,10 @@ async function seedDemoData(db) {
         [pipelineId, run.commit_sha, run.status, triggeredAt, completedAt]
       );
       const runId = insertedRun.rows[0].id;
+      const { steps, logs } = buildRunDetails(pipeline, run);
 
-      let firstStepId = null;
-      if (Array.isArray(run.steps)) {
-        for (const step of run.steps) {
-          const insertedStep = await db.query(
-            `INSERT INTO steps (run_id, name, command, status, exit_code, started_at, completed_at)
-             VALUES ($1, $2, $3, $4, $5, $6, $7) RETURNING id`,
-            [runId, step.name, step.command, step.status, step.exit_code, triggeredAt, completedAt]
-          );
-          if (!firstStepId) firstStepId = insertedStep.rows[0].id;
-        }
-      }
-
-      if (Array.isArray(run.logs)) {
-        for (const line of run.logs) {
-          await db.query(
-            `INSERT INTO logs (run_id, step_id, line, logged_at)
-             VALUES ($1, $2, $3, $4)`,
-            [runId, firstStepId, line, triggeredAt]
-          );
-        }
+      if (logs.length > 0 || steps.length > 0) {
+        await insertRunDetails(db, runId, steps, logs, triggeredAt, completedAt, true);
       }
     }
   }
