@@ -36,6 +36,14 @@ app.use(express.json());
 app.use('/webhook', webhookRouter);
 app.use('/api/auth', authRouter);
 app.use('/api/github', githubRouter);
+app.get('/', (req, res) => {
+  res.status(200).json({
+    success: true,
+    message: 'CI/CD Engine API is running 🚀',
+    status: 'healthy',
+    version: '1.0.0',
+  });
+});
 app.get('/health', (req, res) => res.json({ status: 'ok' }));
 
 app.use('/api/metrics', requireAuth, metricsRouter);
