@@ -2,9 +2,16 @@ const express = require('express');
 const router = express.Router();
 const db = require('../db');
 const pipelineQueue = require('../queue');
+const { DEMO_EMAIL } = require('../../db/seed-demo');
+
+const DEMO_REPO_PREFIX = 'https://github.com/demo/%';
 
 router.get('/', async (req, res) => {
   try {
+    const isDemoUser = req.user?.email === DEMO_EMAIL;
+    const params = isDemoUser ? [DEMO_REPO_PREFIX] : [];
+    const whereClause = isDemoUser ? 'WHERE p.repo_url LIKE $1' : '';
+
     const result = await db.query(`
       SELECT p.*,
         COUNT(r.id) as total_runs,
@@ -12,9 +19,10 @@ router.get('/', async (req, res) => {
         (SELECT triggered_at FROM runs WHERE pipeline_id = p.id ORDER BY triggered_at DESC LIMIT 1) as last_run_at
       FROM pipelines p
       LEFT JOIN runs r ON r.pipeline_id = p.id
+      ${whereClause}
       GROUP BY p.id
       ORDER BY p.created_at DESC
-    `);
+    `, params);
     res.json(result.rows);
   } catch (err) {
     res.status(500).json({ error: err.message });
@@ -23,7 +31,10 @@ router.get('/', async (req, res) => {
 
 router.get('/:id', async (req, res) => {
   try {
-    const result = await db.query(`SELECT * FROM pipelines WHERE id = $1`, [req.params.id]);
+    const isDemoUser = req.user?.email === DEMO_EMAIL;
+    const result = isDemoUser
+      ? await db.query(`SELECT * FROM pipelines WHERE id = $1 AND repo_url LIKE $2`, [req.params.id, DEMO_REPO_PREFIX])
+      : await db.query(`SELECT * FROM pipelines WHERE id = $1`, [req.params.id]);
     if (!result.rows.length) return res.status(404).json({ error: 'Not found' });
     res.json(result.rows[0]);
   } catch (err) {

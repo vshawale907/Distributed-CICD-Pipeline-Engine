@@ -34,10 +34,15 @@ export default function MetricsDashboard() {
   if (!metrics) return null;
 
   const getSuccessColor = (rate) => {
+    if (rate === null || rate === undefined) return 'text-slate-400';
     if (rate >= 80) return 'text-emerald-400';
     if (rate >= 60) return 'text-amber-400';
     return 'text-red-400';
   };
+
+  const formatSuccessRate = (rate) => (
+    rate === null || rate === undefined ? '—' : `${rate}%`
+  );
 
   const formatDuration = (seconds) => {
     const m = Math.floor(seconds / 60);
@@ -61,8 +66,11 @@ export default function MetricsDashboard() {
         </div>
         <div className="bg-slate-800 rounded-xl p-5 border border-slate-700">
           <div className="text-sm text-slate-400 mb-1">Success Rate</div>
-          <div className={`text-3xl font-bold ${getSuccessColor(metrics.summary.successRate)}`}>
-            {metrics.summary.successRate}%
+          <div
+            className={`text-3xl font-bold ${getSuccessColor(metrics.summary.successRate)}`}
+            title={metrics.summary.successRate === null ? 'No completed runs yet' : undefined}
+          >
+            {formatSuccessRate(metrics.summary.successRate)}
           </div>
         </div>
         <div className="bg-slate-800 rounded-xl p-5 border border-slate-700">
@@ -88,7 +96,7 @@ export default function MetricsDashboard() {
                   fontSize={12}
                   tickFormatter={(val, i) => i % 5 === 0 ? val : ''}
                 />
-                <YAxis stroke="#94a3b8" fontSize={12} />
+                <YAxis stroke="#94a3b8" fontSize={12} allowDecimals={false} />
                 <Tooltip 
                   contentStyle={{ backgroundColor: '#1e293b', borderColor: '#334155', color: '#f8fafc' }}
                   itemStyle={{ color: '#f8fafc' }}
@@ -112,7 +120,7 @@ export default function MetricsDashboard() {
                   fontSize={12}
                   tickFormatter={(val, i) => i % 5 === 0 ? val : ''}
                 />
-                <YAxis stroke="#94a3b8" fontSize={12} label={{ value: 'seconds', angle: -90, position: 'insideLeft', fill: '#94a3b8' }} />
+                <YAxis stroke="#94a3b8" fontSize={12} allowDecimals={false} label={{ value: 'seconds', angle: -90, position: 'insideLeft', fill: '#94a3b8' }} />
                 <Tooltip 
                   contentStyle={{ backgroundColor: '#1e293b', borderColor: '#334155', color: '#f8fafc' }}
                 />
@@ -140,11 +148,23 @@ export default function MetricsDashboard() {
             <tbody className="divide-y divide-slate-700/50">
               {metrics.topPipelines.map(p => (
                 <tr key={p.pipelineId} className="hover:bg-slate-700/20">
-                  <td className="px-5 py-3 font-medium">{p.repoName}</td>
+                  <td className="px-5 py-3 font-medium">
+                    <span className="inline-flex items-center gap-2">
+                      <span>{p.repoName}</span>
+                      {p.repoUrl?.startsWith('https://github.com/demo/') && (
+                        <span className="text-[10px] uppercase tracking-wide px-1.5 py-0.5 rounded bg-slate-700 text-slate-300 border border-slate-600">
+                          sample
+                        </span>
+                      )}
+                    </span>
+                  </td>
                   <td className="px-5 py-3 text-slate-400">{p.branch}</td>
                   <td className="px-5 py-3">{p.totalRuns}</td>
-                  <td className={`px-5 py-3 font-medium ${getSuccessColor(p.successRate)}`}>
-                    {p.successRate}%
+                  <td
+                    className={`px-5 py-3 font-medium ${getSuccessColor(p.successRate)}`}
+                    title={p.successRate === null ? 'No completed runs yet' : undefined}
+                  >
+                    {formatSuccessRate(p.successRate)}
                   </td>
                 </tr>
               ))}

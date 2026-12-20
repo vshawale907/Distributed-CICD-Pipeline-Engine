@@ -11,6 +11,14 @@ const STATUS = {
   pending: 'bg-yellow-500/20 text-yellow-400 border-yellow-500/30',
 }
 
+function PlayIcon() {
+  return (
+    <svg className="w-3.5 h-3.5" viewBox="0 0 24 24" fill="currentColor" aria-hidden="true">
+      <path d="M8 5.14v13.72a1 1 0 001.5.86l11-6.86a1 1 0 000-1.72l-11-6.86A1 1 0 008 5.14z" />
+    </svg>
+  )
+}
+
 export default function PipelineList() {
   const [pipelines, setPipelines] = useState([])
   const [loading, setLoading] = useState(true)
@@ -130,18 +138,20 @@ export default function PipelineList() {
                   <button
                     onClick={() => trigger(p.id)}
                     title="Queues a job in Redis (requires self-hosted Docker worker to execute)"
-                    className="text-sm bg-emerald-600 hover:bg-emerald-500 px-4 py-2 rounded-lg transition"
+                    className="inline-flex items-center gap-1.5 text-sm bg-emerald-600 hover:bg-emerald-500 px-4 py-2 rounded-lg transition"
                   >
-                    ▶ Run
+                    <PlayIcon />
+                    Run
                   </button>
                 ) : (
                   <button
                     type="button"
                     disabled
                     title="Disabled in read-only demo mode — requires admin role and self-hosted Docker worker"
-                    className="text-sm bg-slate-700/60 text-slate-400 border border-slate-600/60 px-4 py-2 rounded-lg cursor-not-allowed"
+                    className="inline-flex items-center gap-1.5 text-sm bg-slate-700/60 text-slate-400 border border-slate-600/60 px-4 py-2 rounded-lg cursor-not-allowed"
                   >
-                    ▶ Run
+                    <PlayIcon />
+                    Run
                   </button>
                 )}
                 <Link to={`/runs?pipelineId=${p.id}`}

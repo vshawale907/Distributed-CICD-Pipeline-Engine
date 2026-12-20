@@ -1,6 +1,6 @@
 import { useState } from 'react'
 import { useAuth } from '../context/AuthContext'
-import { WatchDemoLink } from './WorkerStatusBanner'
+import { WatchDemoLink, ExternalLinkIcon } from './WorkerStatusBanner'
 import { LOCAL_SETUP_URL } from '../config/demo'
 
 export default function LoginPage({ onGoToSignUp }) {
@@ -158,9 +158,10 @@ export default function LoginPage({ onGoToSignUp }) {
               href={LOCAL_SETUP_URL}
               target="_blank"
               rel="noopener noreferrer"
-              className="underline underline-offset-2 font-medium hover:text-amber-100 transition"
+              className="inline-flex items-center gap-1 underline underline-offset-2 font-medium hover:text-amber-100 transition"
             >
-              Run Worker Locally ↗
+              Run Worker Locally
+              <ExternalLinkIcon />
             </a>
           </div>
         </div>

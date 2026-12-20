@@ -2,7 +2,7 @@ import { useState, useEffect, useRef } from 'react'
 import { useParams, Link } from 'react-router-dom'
 import { apiFetch } from '../utils/api'
 import { useAuth } from '../context/AuthContext'
-import { WatchDemoLink } from './WorkerStatusBanner'
+import { WatchDemoLink, ExternalLinkIcon } from './WorkerStatusBanner'
 import { isSampleRun, LOCAL_RUN_COMMAND, LOCAL_SETUP_URL } from '../config/demo'
 
 export default function LogViewer() {
@@ -201,9 +201,10 @@ export default function LogViewer() {
                   href={LOCAL_SETUP_URL}
                   target="_blank"
                   rel="noopener noreferrer"
-                  className="underline underline-offset-2 font-medium hover:text-amber-100 transition"
+                  className="inline-flex items-center gap-1 underline underline-offset-2 font-medium hover:text-amber-100 transition"
                 >
-                  Setup Guide on GitHub ↗
+                  Setup Guide on GitHub
+                  <ExternalLinkIcon />
                 </a>
               </div>
             </div>

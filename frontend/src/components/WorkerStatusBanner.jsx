@@ -3,6 +3,24 @@ import { DEMO_VIDEO_URL, LOCAL_SETUP_URL } from '../config/demo'
 
 const DISMISS_KEY = 'cicd_worker_banner_dismissed'
 
+export function ExternalLinkIcon({ className = 'w-3 h-3' }) {
+  return (
+    <svg
+      className={className}
+      viewBox="0 0 24 24"
+      fill="none"
+      stroke="currentColor"
+      strokeWidth="2"
+      strokeLinecap="round"
+      strokeLinejoin="round"
+      aria-hidden="true"
+    >
+      <path d="M7 17L17 7" />
+      <path d="M8 7h9v9" />
+    </svg>
+  )
+}
+
 export function WatchDemoLink({ className = '' }) {
   if (DEMO_VIDEO_URL) {
     return (
@@ -10,9 +28,10 @@ export function WatchDemoLink({ className = '' }) {
         href={DEMO_VIDEO_URL}
         target="_blank"
         rel="noopener noreferrer"
-        className={`inline-flex items-center gap-1 underline underline-offset-2 font-medium hover:text-amber-100 transition ${className}`}
+        className={`inline-flex items-center gap-1 underline underline-offset-2 font-medium hover:text-amber-100 transition whitespace-nowrap ${className}`}
       >
-        Watch Live Execution ↗
+        Watch Live Execution
+        <ExternalLinkIcon />
       </a>
     )
   }
@@ -20,7 +39,7 @@ export function WatchDemoLink({ className = '' }) {
   return (
     <span
       title="Demo video link will be added here once uploaded"
-      className={`inline-flex items-center gap-1 opacity-70 cursor-not-allowed ${className}`}
+      className={`inline-flex items-center gap-1 opacity-75 cursor-not-allowed whitespace-nowrap ${className}`}
     >
       Demo video (coming soon)
     </span>
@@ -61,28 +80,29 @@ export default function WorkerStatusBanner({ isDemoUser = false }) {
     <div
       role="region"
       aria-label="Worker execution status"
-      className="bg-amber-500/10 border-b border-amber-500/30 px-6 py-2.5"
+      className="bg-amber-500/10 border-b border-amber-500/30 px-6 py-2"
     >
-      <div className="max-w-6xl mx-auto flex flex-wrap items-center justify-between gap-x-4 gap-y-2 text-xs text-amber-200">
-        <div className="flex items-start sm:items-center gap-2">
-          <span className="text-amber-400 font-bold shrink-0">!</span>
-          <p className="leading-relaxed">
+      <div className="max-w-6xl mx-auto flex flex-wrap lg:flex-nowrap items-center justify-between gap-x-4 gap-y-1.5 text-xs text-amber-200">
+        <div className="flex items-center gap-2 min-w-0">
+          <span className="w-1.5 h-1.5 rounded-full bg-amber-400 shrink-0" />
+          <p className="truncate sm:whitespace-normal">
             <span className="font-semibold text-amber-100">
-              {isDemoUser ? 'Read-Only Demo · ' : ''}Control Plane Live · Self-Hosted Worker Offline:
+              {isDemoUser ? 'Read-Only Demo · ' : ''}Control Plane Live · Worker Self-Hosted:
             </span>{' '}
-            API, auth, webhooks, Redis queue, and logs are live. Docker build containers run on self-hosted workers to prevent untrusted code execution on shared cloud hosts.
+            Docker builds run locally for security &amp; cost isolation.
           </p>
         </div>
 
-        <div className="flex items-center gap-3 shrink-0 ml-auto">
+        <div className="flex items-center gap-3 shrink-0 ml-auto whitespace-nowrap">
           <WatchDemoLink />
           <a
             href={LOCAL_SETUP_URL}
             target="_blank"
             rel="noopener noreferrer"
-            className="underline underline-offset-2 font-medium hover:text-amber-100 transition"
+            className="inline-flex items-center gap-1 underline underline-offset-2 font-medium hover:text-amber-100 transition"
           >
-            Run Locally ↗
+            Run Locally
+            <ExternalLinkIcon />
           </a>
           <button
             type="button"

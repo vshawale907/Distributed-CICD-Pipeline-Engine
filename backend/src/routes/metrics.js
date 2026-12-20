@@ -1,19 +1,38 @@
 const express = require('express');
 const router = express.Router();
 const db = require('../db');
+const { DEMO_EMAIL } = require('../../db/seed-demo');
+
+const DEMO_REPO_PREFIX = 'https://github.com/demo/%';
 
 router.get('/', async (req, res) => {
   try {
+    const isDemoUser = req.user?.email === DEMO_EMAIL;
+    const params = isDemoUser ? [DEMO_REPO_PREFIX] : [];
+    const runJoin = isDemoUser ? 'JOIN pipelines p ON r.pipeline_id = p.id' : '';
+    const runFilter = isDemoUser ? 'WHERE p.repo_url LIKE $1' : '';
+    const runAndFilter = isDemoUser ? 'AND p.repo_url LIKE $1' : '';
+    const runsPerDayJoin = isDemoUser
+      ? `LEFT JOIN (
+           SELECT r.* FROM runs r
+           JOIN pipelines p ON r.pipeline_id = p.id
+           WHERE p.repo_url LIKE $1
+         ) r ON r.triggered_at::date = d.date`
+      : `LEFT JOIN runs r ON r.triggered_at::date = d.date`;
+    const pipelineFilter = isDemoUser ? 'WHERE p.repo_url LIKE $1' : '';
+
     const summaryRes = await db.query(`
       SELECT 
         COUNT(*) as "totalRuns",
-        COUNT(*) FILTER (WHERE status = 'success') as "successCount",
-        COUNT(*) FILTER (WHERE status = 'failed') as "failedCount",
-        COUNT(*) FILTER (WHERE status IN ('pending', 'running')) as "pendingCount",
-        COALESCE(ROUND((COUNT(*) FILTER (WHERE status = 'success')::numeric / NULLIF(COUNT(*) FILTER (WHERE status IN ('success', 'failed')), 0)) * 100, 1), 0) as "successRate",
-        COALESCE(ROUND(AVG(EXTRACT(EPOCH FROM (completed_at - triggered_at)))), 0) as "avgDurationSeconds"
-      FROM runs
-    `);
+        COUNT(*) FILTER (WHERE r.status = 'success') as "successCount",
+        COUNT(*) FILTER (WHERE r.status = 'failed') as "failedCount",
+        COUNT(*) FILTER (WHERE r.status IN ('pending', 'running')) as "pendingCount",
+        ROUND((COUNT(*) FILTER (WHERE r.status = 'success')::numeric / NULLIF(COUNT(*) FILTER (WHERE r.status IN ('success', 'failed')), 0)) * 100, 1) as "successRate",
+        COALESCE(ROUND(AVG(EXTRACT(EPOCH FROM (r.completed_at - r.triggered_at)))), 0) as "avgDurationSeconds"
+      FROM runs r
+      ${runJoin}
+      ${runFilter}
+    `, params);
 
     const runsPerDayRes = await db.query(`
       WITH dates AS (
@@ -29,35 +48,42 @@ router.get('/', async (req, res) => {
         COUNT(r.id) FILTER (WHERE r.status = 'success')::int as success,
         COUNT(r.id) FILTER (WHERE r.status = 'failed')::int as failed
       FROM dates d
-      LEFT JOIN runs r ON r.triggered_at::date = d.date
+      ${runsPerDayJoin}
       GROUP BY d.date
       ORDER BY d.date ASC
-    `);
+    `, params);
 
     const durationTrendRes = await db.query(`
       SELECT 
-        TO_CHAR(triggered_at::date, 'YYYY-MM-DD') as date,
-        ROUND(AVG(EXTRACT(EPOCH FROM (completed_at - triggered_at))))::int as "avgSeconds"
-      FROM runs
-      WHERE status IN ('success', 'failed')
-        AND triggered_at >= CURRENT_DATE - INTERVAL '30 days'
-      GROUP BY triggered_at::date
-      ORDER BY triggered_at::date ASC
-    `);
+        TO_CHAR(r.triggered_at::date, 'YYYY-MM-DD') as date,
+        ROUND(AVG(EXTRACT(EPOCH FROM (r.completed_at - r.triggered_at))))::int as "avgSeconds"
+      FROM runs r
+      ${runJoin}
+      WHERE r.status IN ('success', 'failed')
+        AND r.triggered_at >= CURRENT_DATE - INTERVAL '30 days'
+        ${runAndFilter}
+      GROUP BY r.triggered_at::date
+      ORDER BY r.triggered_at::date ASC
+    `, params);
 
     const topPipelinesRes = await db.query(`
       SELECT 
         p.id as "pipelineId",
         p.repo_name as "repoName",
+        p.repo_url as "repoUrl",
         p.branch,
         COUNT(r.id)::int as "totalRuns",
-        COALESCE(ROUND((COUNT(r.id) FILTER (WHERE r.status = 'success')::numeric / NULLIF(COUNT(r.id) FILTER (WHERE r.status IN ('success', 'failed')), 0)) * 100, 1), 0) as "successRate"
+        COUNT(r.id) FILTER (WHERE r.status IN ('success', 'failed'))::int as "completedRuns",
+        ROUND((COUNT(r.id) FILTER (WHERE r.status = 'success')::numeric / NULLIF(COUNT(r.id) FILTER (WHERE r.status IN ('success', 'failed')), 0)) * 100, 1) as "successRate"
       FROM pipelines p
       LEFT JOIN runs r ON r.pipeline_id = p.id
-      GROUP BY p.id, p.repo_name, p.branch
+      ${pipelineFilter}
+      GROUP BY p.id, p.repo_name, p.repo_url, p.branch
       ORDER BY "totalRuns" DESC
       LIMIT 5
-    `);
+    `, params);
+
+    const rawSummaryRate = summaryRes.rows[0].successRate;
 
     res.json({
       summary: {
@@ -65,12 +91,15 @@ router.get('/', async (req, res) => {
         successCount: parseInt(summaryRes.rows[0].successCount || 0),
         failedCount: parseInt(summaryRes.rows[0].failedCount || 0),
         pendingCount: parseInt(summaryRes.rows[0].pendingCount || 0),
-        successRate: parseFloat(summaryRes.rows[0].successRate || 0),
+        successRate: rawSummaryRate === null ? null : parseFloat(rawSummaryRate),
         avgDurationSeconds: parseInt(summaryRes.rows[0].avgDurationSeconds || 0),
       },
       runsPerDay: runsPerDayRes.rows,
       durationTrend: durationTrendRes.rows,
-      topPipelines: topPipelinesRes.rows,
+      topPipelines: topPipelinesRes.rows.map((row) => ({
+        ...row,
+        successRate: row.successRate === null ? null : parseFloat(row.successRate),
+      })),
     });
 
   } catch (err) {
